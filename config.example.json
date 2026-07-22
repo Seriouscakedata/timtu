@@ -1,0 +1,11 @@
+{
+  "telegramToken": "123456:ABC-ваш-токен-от-BotFather",
+  "allowedChatIds": [],
+  "maxConcurrentTasks": 3,
+  "dashboardPort": 8455,
+  "models": {
+    "light":   { "engine": "codex", "model": "МОДЕЛЬ-ДЛЯ-РОУТЕРА",  "effort": "low" },
+    "default": { "engine": "codex", "model": "ОСНОВНАЯ-МОДЕЛЬ",     "effort": "medium" },
+    "deep":    { "engine": "codex", "model": "СИЛЬНАЯ-МОДЕЛЬ",      "effort": "high" }
+  }
+}

@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тимту — пульт</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:#0e1318; --surface:#161d24; --surface-2:#1d262e; --surface-3:#232f39;
+    --line:#2b3641; --line-soft:#212a33;
+    --text:#eef3f7; --muted:#8fa0b0;
+    --mint:#57d3ab; --mint-dim:rgba(87,211,171,.14);
+    --amber:#edb45f; --amber-dim:rgba(237,180,95,.13);
+    --coral:#ef7a7f; --coral-dim:rgba(239,122,127,.14); --blue:#7aa9ef; --blue-dim:rgba(122,169,239,.14);
+    --f-ui:"Segoe UI",system-ui,sans-serif; --f-mono:"Cascadia Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f-ui);font-size:14px;line-height:1.5}
+  body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:radial-gradient(1100px 600px at 88% -10%,rgba(87,211,171,.07),transparent 60%),
+               radial-gradient(1000px 620px at 0% 108%,rgba(122,169,239,.055),transparent 60%)}
+  header{display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(14,19,24,.92);backdrop-filter:blur(6px);z-index:5}
+  header h1{font-size:17px;margin:0;letter-spacing:.4px}
+  #now{color:var(--muted);font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #now b{color:var(--mint);font-weight:600}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--coral);display:inline-block;margin-right:6px;transition:background .3s}
+  .dot.ok{background:var(--mint);box-shadow:0 0 8px rgba(87,211,171,.7)}
+  nav{display:flex;gap:6px;padding:10px 22px;border-bottom:1px solid var(--line-soft)}
+  nav button{background:none;border:1px solid transparent;color:var(--muted);padding:6px 14px;border-radius:8px;cursor:pointer;font:inherit}
+  nav button.active{background:var(--surface-2);color:var(--text);border-color:var(--line)}
+  .tab-badge{display:none}
+  .tab-badge.on{display:inline-block;margin-left:6px;background:var(--amber);color:#08110d;border-radius:99px;padding:0 6px;font-size:11px;font-weight:700;vertical-align:middle}
+  main{padding:18px 22px;max-width:1180px;margin:0 auto}
+  section{display:none}section.active{display:block}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+  .card{background:linear-gradient(180deg,#1b232c,#161d24);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .card .v{font-size:22px;font-weight:600}.card .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  .card.go{cursor:pointer;transition:border-color .15s,transform .1s}.card.go:hover{border-color:var(--mint);transform:translateY(-1px)}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;font-weight:500}
+  tr.clickable{cursor:pointer}tr.clickable:hover{background:var(--surface-2)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
+  .pill.running{background:var(--amber-dim);color:var(--amber);border-color:transparent}
+  .pill.succeeded{background:var(--mint-dim);color:var(--mint);border-color:transparent}
+  .pill.failed,.pill.cancelled,.pill.interrupted{background:var(--coral-dim);color:var(--coral);border-color:transparent}
+  .pill.queued,.pill.claimed,.pill.awaiting_approval{background:var(--blue-dim);color:var(--blue);border-color:transparent}
+  .pill.pending{background:var(--amber-dim);color:var(--amber);border-color:transparent}
+  .pill.approved{background:var(--mint-dim);color:var(--mint);border-color:transparent}.pill.rejected{background:var(--coral-dim);color:var(--coral);border-color:transparent}
+  .mono{font-family:var(--f-mono);font-size:12.5px}
+  .muted{color:var(--muted)}
+  .feed{display:flex;flex-direction:column;gap:6px}
+  .feed .row{display:flex;gap:10px;padding:6px 10px;background:var(--surface);border:1px solid var(--line-soft);border-radius:8px}
+  .feed .t{color:var(--muted);font-family:var(--f-mono);font-size:12px;white-space:nowrap}
+  .feed .p{color:var(--blue);font-size:12px;min-width:78px}
+  button.act{background:var(--surface-3);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:4px 12px;cursor:pointer;font-size:13px}
+  button.act:hover{border-color:var(--mint)}
+  button.act.danger:hover{border-color:var(--coral);color:var(--coral)}
+  #detail{position:fixed;top:0;right:-560px;width:540px;height:100vh;background:var(--surface);border-left:1px solid var(--line);padding:18px;overflow-y:auto;transition:right .25s;z-index:10}
+  #detail.open{right:0;box-shadow:-18px 0 40px rgba(0,0,0,.5)}
+  #scrim{position:fixed;inset:0;background:rgba(6,10,14,.42);z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}
+  #scrim.on{opacity:1;pointer-events:auto}
+  #detail h2{margin-top:0;font-size:16px}
+  #detail pre{background:var(--bg);border:1px solid var(--line-soft);border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-word;font-size:12.5px}
+  .close{float:right;cursor:pointer;color:var(--muted);font-size:20px;border:none;background:none}
+  h3{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:20px 0 8px}
+  .empty{color:var(--muted);padding:26px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+  /* карта памяти */
+  .mapbox{position:relative;height:460px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:radial-gradient(1000px 500px at 70% -10%,rgba(87,211,171,.05),transparent 60%),radial-gradient(900px 500px at 0% 110%,rgba(122,169,239,.04),transparent 60%),#0c1116}
+  #map{width:100%;height:100%;display:block;cursor:grab}
+  #map:active{cursor:grabbing}
+  .map-legend{position:absolute;top:12px;left:12px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);background:rgba(12,17,22,.7);backdrop-filter:blur(6px);border:1px solid var(--line-soft);border-radius:10px;padding:8px 12px;max-width:70%}
+  .map-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .map-legend i.ring{background:transparent;border:2px dashed var(--amber);width:11px;height:11px}
+  .map-hint{position:absolute;bottom:10px;right:14px;font-size:11px;color:var(--muted);opacity:.7}
+  .memcols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+  @media(max-width:820px){.memcols{grid-template-columns:1fr}}
+  .rev{display:flex;gap:10px;align-items:center;padding:8px 11px;background:var(--surface);border:1px solid var(--line-soft);border-radius:9px}
+  .rev .v{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .rev .v.active{background:var(--mint)}.rev .v.rejected{background:var(--coral)}.rev .v.queued,.rev .v.running{background:var(--amber)}
+  .rev .txt{flex:1;min-width:0}.rev .txt b{display:block;font-size:13px}.rev .txt span{font-size:12px;color:var(--muted)}
+  .newborn{animation:newborn 1.2s ease}
+  @keyframes newborn{0%{background:var(--mint-dim)}100%{background:var(--surface)}}
+  /* созвездие навыков */
+  .skillsbox{border:1px solid var(--line);border-radius:14px;background:#0c1116;overflow:hidden}
+  #skillsMap{width:100%;height:auto;display:block}
+  .sk-edge{stroke:rgba(130,150,170,.22);stroke-width:1}
+  .sk-node{cursor:pointer}
+  .sk-node circle.body{transition:r .18s ease, filter .18s ease}
+  .sk-node:hover circle.body{filter:brightness(1.25)}
+  .sk-label{font:600 12px "Segoe UI",sans-serif;fill:rgba(230,235,245,.9);pointer-events:none}
+  .sk-core-label{font:800 13px "Segoe UI",sans-serif;fill:var(--mint);pointer-events:none}
+  .sk-trigger{font:11px "Segoe UI",sans-serif;fill:var(--muted);pointer-events:none}
+  @keyframes skpulse{0%{r:34}50%{r:38}100%{r:34}}
+  /* поиск + индекс памяти */
+  .toolbar{margin:0 0 12px}
+  .search{width:100%;background:#0f151b;border:1px solid var(--line-soft);border-radius:10px;padding:10px 14px;color:var(--text);font:inherit;font-size:13.5px;transition:border-color .15s}
+  .search:focus{outline:none;border-color:var(--mint)}
+  .memrow{display:grid;grid-template-columns:1fr auto auto auto;gap:14px;align-items:center;width:100%;text-align:left;padding:11px 14px;background:var(--surface);border:1px solid var(--line-soft);border-radius:10px;margin-bottom:6px;cursor:pointer;color:var(--text);font:inherit;transition:background .15s,border-color .15s}
+  .memrow:hover{background:var(--surface-2);border-color:var(--line)}
+  .memrow .mm b{display:block;font-size:13.5px}.memrow .mm .k{font-size:12px;color:var(--muted)}.memrow .mm .s{font-size:12px;color:var(--muted);opacity:.8;margin-top:2px}
+  .memrow .mt{text-align:right;font-size:12px;color:var(--muted)}.memrow .mt b{display:block;color:var(--text);font-size:12.5px}
+  .memrow .mdot{width:9px;height:9px;border-radius:50%}
+  .memrow .badge{font-size:11px;padding:2px 8px;border-radius:99px}
+  .badge.proposed{background:var(--amber-dim);color:var(--amber)}.badge.active{background:var(--mint-dim);color:var(--mint)}.badge.rejected{background:rgba(239,122,127,.14);color:var(--coral)}
+  @media(max-width:720px){.memrow{grid-template-columns:1fr auto}}
+  /* панели ядра и стиля */
+  .core-panel{background:linear-gradient(180deg,#141b22,#111820);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+  .core-head{font-size:12px;letter-spacing:.06em;color:var(--mint);font-weight:800;margin-bottom:10px}
+  .core-body{font-size:14px;line-height:1.6;color:var(--text);white-space:pre-wrap}
+  .core-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .core-actions button{background:var(--surface-3);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:13px}
+  .core-actions button:hover{border-color:var(--mint)}
+  .nchips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+  .nchip{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+  .nchip.ok{background:var(--mint-dim);color:var(--mint);border-color:transparent}
+  .nchip.guess{background:var(--amber-dim);color:var(--amber);border-color:transparent}
+  /* досье нейрона */
+  #detail h3{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:18px 0 8px}
+  .dgroup{margin-bottom:8px}
+  .dgroup-t{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .drow{display:flex;gap:10px;padding:8px 11px;background:var(--surface);border:1px solid var(--line-soft);border-radius:8px;margin-bottom:5px}
+  .drow .cat{font-size:11px;color:var(--blue);min-width:80px}
+  .drow .dt{flex:1;font-size:13px}.drow .dt small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .relrow{display:block;width:100%;text-align:left;padding:8px 11px;background:var(--surface);border:1px solid var(--line-soft);border-radius:8px;margin-bottom:5px;cursor:pointer;color:var(--blue);font:inherit;font-size:13px}
+  .relrow:hover{border-color:var(--blue)}
+  .confirm-box{margin-top:16px;padding:14px;background:var(--amber-dim);border:1px solid color-mix(in srgb,var(--amber) 40%,transparent);border-radius:12px}
+  .confirm-box .cq{font-size:13.5px;margin-bottom:10px}
+  .confirm-box .btns{display:flex;gap:8px}
+  .confirm-box .yes{background:var(--mint);color:#08110d;border:none;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
+  .confirm-box .no{background:var(--surface-3);color:var(--coral);border:1px solid var(--line);border-radius:8px;padding:9px 16px;cursor:pointer}
+  /* сводка и таймлайн задачи */
+  .tstat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .tstat .ts{background:var(--surface);border:1px solid var(--line-soft);border-radius:9px;padding:9px 11px;text-align:center}
+  .tstat .ts span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .tstat .ts b{font-size:16px}
+  .timeline{display:flex;flex-direction:column;gap:3px}
+  .tlrow{display:grid;grid-template-columns:26px 90px 1fr auto;gap:8px;align-items:baseline;padding:5px 9px;background:var(--surface);border:1px solid var(--line-soft);border-radius:7px;font-size:12.5px}
+  .tlrow .tln{color:var(--muted);font-family:var(--f-mono);text-align:right}
+  .tlrow .tlk{color:var(--blue);font-size:11.5px}
+  .tlrow .tlt{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--f-mono)}
+  .tlrow .tlw{color:var(--muted);font-size:11px;font-family:var(--f-mono)}
+  details.log{margin-top:16px}
+  details.log summary{cursor:pointer;color:var(--muted);font-size:12px;padding:6px 0}
+  #taskRows td .pill.running{animation:blink 1.4s ease-in-out infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.55}}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="alive"></span>
+  <h1>Тимту</h1>
+  <div id="now">подключаюсь…</div>
+  <span class="muted mono" id="uptime"></span>
+</header>
+<nav>
+  <button data-tab="overview" class="active">Обзор</button>
+  <button data-tab="tasks">Задачи</button>
+  <button data-tab="projects">Проекты</button>
+  <button data-tab="dialogue">Диалог</button>
+  <button data-tab="approvals">Подтверждения<span class="tab-badge" id="badgeApprovals"></span></button>
+  <button data-tab="system">Система</button>
+  <button data-tab="memory">Память<span class="tab-badge" id="badgeMemory"></span></button>
+  <button data-tab="skills">Навыки</button>
+</nav>
+<main>
+  <section id="overview" class="active">
+    <div class="cards" id="statusCards"></div>
+    <div id="overviewApprovalsWrap" style="display:none"><h3 style="color:var(--amber)">Ждут твоего решения</h3><div class="feed" id="overviewApprovals"></div></div>
+    <h3>Сейчас в работе</h3><div id="runningNow"></div>
+    <h3>Живая лента</h3><div class="feed" id="activityFeed"></div>
+  </section>
+  <section id="tasks">
+    <table><thead><tr><th>#</th><th>Статус</th><th>Задача</th><th>Движок</th><th>Время</th><th>Токены</th><th>Обновлена</th><th></th></tr></thead>
+    <tbody id="taskRows"></tbody></table>
+  </section>
+  <section id="projects">
+    <table><thead><tr><th>Проект</th><th>Задач</th><th>Каталог</th><th>Обновлён</th></tr></thead>
+    <tbody id="projectRows"></tbody></table>
+  </section>
+  <section id="dialogue"><div class="feed" id="dialogueFeed"></div></section>
+  <section id="approvals"><div id="approvalList"></div></section>
+  <section id="system">
+    <div class="cards" id="systemCards"></div>
+    <h3>Пульсы компонентов</h3><div id="pulseList" class="feed"></div>
+    <h3>Журнал системы</h3>
+    <table><thead><tr><th>Когда</th><th>#</th><th>Событие</th><th>Данные</th></tr></thead>
+    <tbody id="eventRows"></tbody></table>
+  </section>
+  <section id="memory">
+    <div class="cards" id="memCards"></div>
+    <div class="toolbar"><input class="search" id="memSearch" placeholder="Поиск по памяти — подсветит нужное на карте…"></div>
+    <div class="mapbox">
+      <canvas id="map"></canvas>
+      <div class="map-legend" id="legend"></div>
+      <div class="map-hint">клик по нейрону — досье · колесо — масштаб · тянуть фон — двигать</div>
+    </div>
+    <h3>Круги ассоциаций <span class="muted mono" id="assocSummary"></span></h3>
+    <div id="assocCircles"></div>
+    <h3>Нейроны по свежести</h3>
+    <div id="memIndex"></div>
+    <h3>Последние проверки догадок <span class="muted mono" id="reviewSummary"></span></h3>
+    <div class="feed" id="reviewFeed"></div>
+  </section>
+  <section id="skills">
+    <p class="muted" style="font-size:13px;margin:4px 0 14px">Кто Тимту и что он умеет — сверху вниз: личность → правила общения → навыки мышления → инструменты исполнителя → карта собственного кода.</p>
+    <div class="core-panel" id="corePanel"></div>
+    <div class="core-panel" id="stylePanel"></div>
+    <h3>1 · Навыки личности <span class="muted" style="font-size:12px;font-weight:400">— как Тимту думает и ведёт себя: меню в каждом промпте, полный канон подгружается по смыслу сообщения</span></h3>
+    <div id="skillsList"></div>
+    <details style="margin:10px 0"><summary class="muted" style="cursor:pointer;font-size:13px">Схема связей навыков</summary>
+    <div class="skillsbox"><svg id="skillsMap" viewBox="0 0 820 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Схема навыков Тимту"></svg></div></details>
+    <div id="skillCandidates"></div>
+    <h3>2 · Навыки исполнителя <span class="muted" style="font-size:12px;font-weight:400">— инструменты Codex внутри задач: презентации (Marp→PDF), дизайн-системы (UI/UX); веб-поиск у движка встроенный</span></h3>
+    <div id="execSkillsList"></div>
+    <h3>3 · Карта кода <span class="muted" style="font-size:12px;font-weight:400">— не навык, а атлас закоулков Тимту; в задачу «о себе» идёт выжимка нужных разделов (как нейропамять), полная — по запросу</span></h3>
+    <div id="selfMapPanel"></div>
+  </section>
+</main>
+<div id="scrim" onclick="closeDetail()"></div>
+<div id="detail"><button class="close" onclick="closeDetail()">✕</button><div id="detailBody"></div></div>
+<script>
+const TOKEN = "__TIMTU_SESSION_TOKEN__";
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ago = (iso) => { if(!iso) return "—"; const s=(Date.now()-new Date(iso+(iso.includes("T")?"":"Z")))/1000;
+  if(s<60) return Math.max(0,Math.round(s))+"с"; if(s<3600) return Math.round(s/60)+"м"; if(s<86400) return Math.round(s/3600)+"ч"; return Math.round(s/86400)+"д"; };
+const fmtUp = (s)=> s>=3600? Math.floor(s/3600)+"ч "+Math.floor(s%3600/60)+"м" : Math.floor(s/60)+"м "+(s%60)+"с";
+// Длительность задачи: для running — живой счётчик от старта; иначе — сохранённая
+function fmtDur(ms,status,startedAt){
+  if((status==="running")&&startedAt){ ms=Date.now()-new Date(startedAt+(startedAt.includes("T")?"":"Z")).getTime(); }
+  if(ms==null||ms<0) return "—";
+  const s=Math.round(ms/1000);
+  if(s<60) return s+"с"; if(s<3600) return Math.floor(s/60)+"м "+(s%60)+"с"; return Math.floor(s/3600)+"ч "+Math.floor(s%3600/60)+"м";
+}
+function fmtTok(n){ if(n==null||n===0) return "—"; if(n<1000) return n+""; return (n/1000).toFixed(n<10000?1:0)+"k"; }
+// Абсолютное локальное время (для title к относительным меткам)
+function fmtAbs(iso){ if(!iso) return ""; const d=new Date(iso+(iso.includes("T")?"":"Z")); if(isNaN(d)) return String(iso); const p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
+const agoT = (iso) => iso ? `<span title="${esc(fmtAbs(iso))}">${ago(iso)}</span>` : "—";
+// Времена в БД — UTC; показываем ЛОКАЛЬНОЕ (сырой slice врал на часовой пояс).
+const lt = (iso) => { if(!iso) return ""; const d=new Date(iso+(String(iso).includes("T")?"":"Z")); if(isNaN(d)) return String(iso).slice(11,19); const p=n=>String(n).padStart(2,"0"); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+const ldt = (iso) => { if(!iso) return ""; const d=new Date(iso+(String(iso).includes("T")?"":"Z")); if(isNaN(d)) return String(iso).slice(5,19); const p=n=>String(n).padStart(2,"0"); return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+// Русские статусы (класс пилла оставляем английским ради цвета)
+const STATUS_RU = { running:"выполняется", queued:"в очереди", claimed:"взято", awaiting_approval:"ждёт подтверждения", succeeded:"готово", failed:"ошибка", interrupted:"прервано", cancelled:"отменено", pending:"ожидает", approved:"одобрено", rejected:"отклонено" };
+const stRu = (s) => STATUS_RU[s] || s;
+const pill = (s) => `<span class="pill ${esc(s)}">${esc(stRu(s))}</span>`;
+// Переход на вкладку по имени (клик по карточке Обзора)
+function gotoTab(name){ const b=document.querySelector('nav button[data-tab="'+name+'"]'); if(b) b.click(); }
+
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+  document.querySelectorAll("main section").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active"); $("#"+b.dataset.tab).classList.add("active"); location.hash=b.dataset.tab; refresh(true);
+});
+// Восстановить вкладку из адреса (F5 не сбрасывает на Обзор)
+(function restoreTab(){ const t=(location.hash||"").replace("#",""); if(!t) return; const b=document.querySelector('nav button[data-tab="'+t+'"]'); if(b&&!b.classList.contains("active")){ document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active")); document.querySelectorAll("main section").forEach(x=>x.classList.remove("active")); b.classList.add("active"); $("#"+t).classList.add("active"); } })();
+
+async function api(p){ const r=await fetch(p); if(!r.ok) throw new Error(p+": "+r.status); return r.json(); }
+async function post(p,body){ return fetch(p,{method:"POST",headers:{"Content-Type":"application/json","x-tim-token":TOKEN},body:JSON.stringify(body)}).then(r=>r.json()); }
+
+async function refresh(force=false){
+  try{
+    const st = await api("/api/status");
+    $("#alive").classList.add("ok");
+    $("#now").innerHTML = `<b>${esc(st.current.phase)}</b> · ${esc(st.current.text)}${st.current.taskId?` <span class="mono">#${st.current.taskId}</span>`:""}`;
+    $("#uptime").textContent = "аптайм "+fmtUp(st.uptimeSec);
+    const c = st.tasksByStatus||{};
+    const bA=$("#badgeApprovals"); if(bA){ bA.textContent=st.pendingApprovals||""; bA.classList.toggle("on",st.pendingApprovals>0); }
+    if(st.proposedGuesses!=null){ const bM=$("#badgeMemory"); if(bM){ bM.textContent=st.proposedGuesses||""; bM.classList.toggle("on",st.proposedGuesses>0); } }
+    $("#statusCards").innerHTML = [
+      ["в работе", st.running.length+" / "+st.maxConcurrent, "amber", "tasks"],
+      ["в очереди", c.queued||0, "blue", "tasks"],
+      ["ждут подтверждения", st.pendingApprovals, st.pendingApprovals>0?"amber":"mint", "approvals"],
+      ["выполнено", c.succeeded||0, "mint", "tasks"],
+      ["упало", (c.failed||0)+(c.interrupted||0), (c.failed||0)>0?"coral":"mint", "tasks"],
+      ["отменено", c.cancelled||0, "muted", "tasks"],
+    ].map(([k,v,col,tab])=>`<div class="card${tab?" go":""}"${tab?` onclick="gotoTab('${tab}')"`:""}><div class="v" style="color:var(--${col})">${v}</div><div class="k">${k}</div></div>`).join("");
+    // §12 ждущие решения — прямо на Обзоре
+    if(st.pendingApprovals>0){
+      const apv = await api("/api/approvals").catch(()=>[]);
+      const pend = apv.filter(a=>a.status==="pending");
+      $("#overviewApprovals").innerHTML = pend.length? pend.map(a=>`<div class="row" style="align-items:center"><span class="p" style="color:var(--amber)">${esc(a.risk||"?")}</span><span style="flex:1">${esc(a.summary||a.reason||a.id)}</span><button class="act" onclick="resolveApv('${esc(a.id)}','approved')">✅</button> <button class="act danger" onclick="resolveApv('${esc(a.id)}','rejected')">❌</button></div>`).join("") : "";
+      $("#overviewApprovalsWrap").style.display = pend.length?"block":"none";
+    } else { $("#overviewApprovalsWrap").style.display="none"; }
+    $("#runningNow").innerHTML = st.running.length
+      ? `<table><tbody>${st.running.map(t=>`<tr class="clickable" onclick="openDetail(${t.id})"><td class="mono">#${t.id}</td><td>${pill("running")}</td><td>${esc(t.title)}</td><td class="muted">${esc(t.engine)} ${esc(t.model)}/${esc(t.effort||"-")}</td><td class="mono">${fmtDur(null,"running",t.started_at)}</td><td class="mono">${fmtTok(t.tokens_total)}</td><td><button class="act danger" onclick="event.stopPropagation();cancelTask(${t.id})">стоп</button></td></tr>`).join("")}</tbody></table>`
+      : `<div class="empty">ничего не выполняется</div>`;
+    const feed = await api("/api/activity?limit=40");
+    $("#activityFeed").innerHTML = feed.map(a=>`<div class="row"><span class="t">${esc(lt(a.at))}</span><span class="p">${esc(a.phase)}</span><span>${esc(a.text)}${a.taskId?` <span class="mono muted">#${a.taskId}</span>`:""}</span></div>`).join("")||`<div class="empty">тишина</div>`;
+
+    if(force||$("#tasks").classList.contains("active")){
+      const tasks = await api("/api/tasks?limit=80");
+      $("#taskRows").innerHTML = tasks.length? tasks.map(t=>`<tr class="clickable" onclick="openDetail(${t.id})">
+        <td class="mono">#${t.id}</td><td>${pill(t.status)}</td>
+        <td>${esc(t.title)}${t.error?`<div class="muted mono" title="${esc(t.error)}">${esc(t.error.slice(0,120))}</div>`:""}</td>
+        <td class="muted">${esc(t.engine||"—")} ${esc(t.model||"")}</td>
+        <td class="mono">${fmtDur(t.duration_ms,t.status,t.started_at)}</td>
+        <td class="mono" title="${t.tokens_total?t.tokens_total.toLocaleString("ru")+" токенов":""}">${fmtTok(t.tokens_total)}</td>
+        <td class="muted">${agoT(t.updated_at)}</td>
+        <td>${["running","queued","claimed","awaiting_approval"].includes(t.status)?`<button class="act danger" onclick="event.stopPropagation();cancelTask(${t.id})">стоп</button>`:""}</td></tr>`).join("") : `<tr><td colspan="8"><div class="empty">задач пока нет</div></td></tr>`;
+    }
+    if(force||$("#projects").classList.contains("active")){
+      const projs = await api("/api/projects");
+      $("#projectRows").innerHTML = projs.length? projs.map(p=>`<tr><td>${esc(p.title)} <span class="mono muted">${esc(p.slug)}</span></td><td class="mono">${p.task_count}</td><td class="mono muted">${esc(p.path)}</td><td class="muted">${agoT(p.updated_at)}</td></tr>`).join("") : `<tr><td colspan="4"><div class="empty">проектов пока нет</div></td></tr>`;
+    }
+    if(force||$("#memory").classList.contains("active")){
+      const m = await api("/api/memory");
+      const byStatus = Object.fromEntries((m.stats||[]).map(s=>[s.status,s.n]));
+      $("#memCards").innerHTML = [["всего",(m.neurons||[]).length],["проверено",byStatus.active||0],["догадки",byStatus.proposed||0],["отклонено",byStatus.rejected||0],["векторов",m.embeddings||0]]
+        .map(([k,v])=>`<div class="card"><div class="v">${v}</div><div class="k">${esc(k)}</div></div>`).join("");
+      lastNeurons = m.neurons||[];
+      await loadMemoryGraph();
+      await loadAssocCircles();
+      renderMemIndex(lastNeurons);
+      const rev = await api("/api/memory-reviews");
+      $("#reviewSummary").textContent = rev.length? `решений: ${rev.length}` : "";
+      $("#reviewFeed").innerHTML = rev.length? rev.map(r=>{
+        const dec = r.decision||r.status;
+        const conf = r.confidence!=null?` · уверенность ${Math.round(r.confidence*100)}%`:"";
+        return `<div class="rev" data-neuron="${esc(r.noteId)}" style="cursor:pointer"><span class="v ${esc(dec)}"></span><span class="txt"><b>${esc(r.title)}</b><span>${esc(r.reason||"ждёт проверки")}${conf}</span></span><span class="t muted">${agoT(r.at)}</span></div>`;
+      }).join("") : `<div class="empty">Тимту ещё не принимал решений по догадкам</div>`;
+      $("#reviewFeed").querySelectorAll("[data-neuron]").forEach(el=>el.onclick=()=>openNeuron(el.dataset.neuron));
+    }
+    if(force||$("#skills").classList.contains("active")){ try{ await loadSkillsView(); await loadSkillsMap(); }catch(e){ console.error("skills-view:",e); } }
+    if(force||$("#dialogue").classList.contains("active")){
+      const dlg = await api("/api/dialogue?limit=60");
+      $("#dialogueFeed").innerHTML = dlg.reverse().map(d=>{
+        const me = d.role==="owner";
+        return `<div class="row" style="border-color:${me?"var(--line-soft)":"var(--mint-dim)"}"><span class="p" style="color:${me?"var(--blue)":"var(--mint)"}">${me?"Владелец":"Тимту"}</span><span>${esc(d.text)}${d.task_id?` <span class="mono muted">#${d.task_id}</span>`:""}</span><span class="t">${esc(lt(d.created_at))}</span></div>`;
+      }).join("")||`<div class="empty">беседа ещё не начиналась</div>`;
+    }
+    if(force||$("#approvals").classList.contains("active")){
+      const rows = await api("/api/approvals");
+      $("#approvalList").innerHTML = rows.length? `<table><thead><tr><th>ID</th><th>Статус</th><th>Риск</th><th>Суть</th><th>Когда</th><th></th></tr></thead><tbody>`+
+        rows.map(a=>`<tr><td class="mono">${esc(a.id)}</td><td>${pill(a.status)}</td>
+          <td>${esc(a.risk)} · ${esc(a.reason)}</td><td>${esc(a.summary)}</td><td class="muted">${agoT(a.created_at)}</td>
+          <td>${a.status==="pending"?`<button class="act" onclick="resolveApv('${esc(a.id)}','approved')">✅</button> <button class="act danger" onclick="resolveApv('${esc(a.id)}','rejected')">❌</button>`:""}</td></tr>`).join("")+`</tbody></table>` : `<div class="empty">подтверждений не запрашивалось</div>`;
+    }
+    if(force||$("#system").classList.contains("active")){
+      const rows = await api("/api/events?limit=150");
+      $("#eventRows").innerHTML = rows.length? rows.map(e=>`<tr><td class="muted mono">${esc(ldt(e.created_at))}</td><td class="mono">${e.task_id?"#"+e.task_id:""}</td><td>${esc(e.kind)}</td><td class="mono muted" title="${esc(e.payload||"")}">${esc((e.payload||"").slice(0,160))}</td></tr>`).join("") : `<tr><td colspan="4"><div class="empty">событий пока нет</div></td></tr>`;
+    }
+    if(force||$("#system").classList.contains("active")){
+      const sys = await api("/api/system");
+      $("#systemCards").innerHTML = [["версия",sys.version],["pid",sys.pid],["node",sys.node],["RSS",sys.rssMb+" MB"],["heap",sys.heapMb+" MB"],["БД",(sys.dbSizeMb??"?")+" MB"],["режим",sys.fakeTg?"ТЕСТ (fake TG)":"боевой"]]
+        .map(([k,v])=>`<div class="card"><div class="v" style="font-size:16px">${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join("");
+      $("#pulseList").innerHTML = Object.entries(st.pulses).map(([k,v])=>`<div class="row"><span class="p">${esc(k)}</span><span class="${v.ageSec>120?"muted":""}">${v.ageSec}с назад ${v.ageSec<=120?"🟢":"🟠"}</span></div>`).join("")||`<div class="empty">нет пульсов</div>`;
+    }
+  }catch(e){ $("#alive").classList.remove("ok"); $("#now").textContent="нет связи с Тимту: "+e.message; }
+}
+
+const STEP_RU = { command_execution:"команда", file_change:"правка файла", web_search:"веб-поиск", mcp_tool_call:"инструмент", reasoning:"размышление", tool:"шаг" };
+async function openDetail(id){
+  const d = await api("/api/task?id="+id);
+  const dur=fmtDur(d.duration_ms,d.status,d.started_at);
+  const tokLine = d.tokens_total? `${d.tokens_total.toLocaleString("ru")} токенов (вход ${(d.tokens_input||0).toLocaleString("ru")} · выход ${(d.tokens_output||0).toLocaleString("ru")})` : "—";
+  $("#detailBody").innerHTML = `<h2>#${d.id} ${pill(d.status)}</h2>
+    <div class="tstat">
+      <div class="ts"><span>время</span><b>${esc(dur)}</b></div>
+      <div class="ts"><span>токены</span><b>${d.tokens_total?fmtTok(d.tokens_total):"—"}</b></div>
+      <div class="ts"><span>шагов</span><b>${d.steps_count||0}</b></div>
+      <div class="ts"><span>движок</span><b>${esc(d.engine||"—")}</b></div>
+    </div>
+    <div class="muted" style="font-size:12.5px;margin-top:6px">${esc(d.model)}/${esc(d.effort||"-")} · ярус ${esc(d.tier)} · раундов ${d.rounds} · токены: ${esc(tokLine)} · сессия <span class="mono">${esc((d.session_id||"—").slice(0,20))}</span></div>
+    <h3>Запрос</h3><pre>${esc(d.prompt)}</pre>
+    ${d.result_summary?`<h3>Итог</h3><pre>${esc(d.result_summary)}</pre>`:""}
+    ${d.error?`<h3>Ошибка</h3><pre style="color:var(--coral)">${esc(d.error)}</pre>`:""}
+    <h3>Как выполнялась · ${(d.steps||[]).length} шагов</h3>
+    ${(d.steps||[]).length?`<div class="timeline">${d.steps.map((s,i)=>`<div class="tlrow"><span class="tln">${i+1}</span><span class="tlk">${esc(STEP_RU[s.tool]||s.tool||"шаг")}</span><span class="tlt">${esc(s.text||"")}</span><span class="tlw">${esc(lt(s.at))}</span></div>`).join("")}</div>`:`<div class="muted">шаги не записаны (быстрая задача или движок без стрима)</div>`}
+    <h3>Файлы out/</h3>${d.outFiles.length?`<table><tbody>${d.outFiles.map(f=>`<tr><td class="mono">${esc(f.name)}</td><td class="muted">${f.sizeKb} KB</td></tr>`).join("")}</tbody></table>`:`<div class="muted">пусто</div>`}
+    <h3>Доставка</h3>${d.deliveries.length?`<table><tbody>${d.deliveries.map(x=>`<tr><td>${pill(x.status)}</td><td class="mono muted">${esc(x.delivery_key.slice(0,46))}…</td><td class="muted">${x.attempts} поп.</td></tr>`).join("")}</tbody></table>`:`<div class="muted">не доставлялось</div>`}
+    <details class="log"><summary>Полный журнал · ${(d.events||[]).length} записей</summary><div class="feed">${(d.events||[]).map(e=>`<div class="row"><span class="t">${esc(lt(e.created_at))}</span><span class="p">${esc(e.kind)}</span><span class="mono muted">${esc((e.payload||"").slice(0,160))}</span></div>`).join("")}</div></details>`;
+  showDetail();
+}
+function showDetail(){ $("#detail").classList.add("open"); $("#scrim").classList.add("on"); }
+function closeDetail(){ $("#detail").classList.remove("open"); $("#scrim").classList.remove("on"); pinnedId=null; }
+// Закрытие досье по Esc
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeDetail(); });
+async function cancelTask(id){ if(!confirm("Остановить задачу #"+id+"?")) return; await post("/api/action/cancel-task",{id}); refresh(true); }
+async function resolveApv(id,status){ await post("/api/action/approval",{id,status}); refresh(true); }
+
+// ═══════════ КАРТА НЕЙРОНОВ (canvas force-граф с анимациями жизненного цикла) ═══════════
+// Палитра видов — как у ТИМа
+const KIND = {
+  passport:{c:"#57d3ab",ru:"Досье"}, fact:{c:"#7fe0c4",ru:"Факт"}, decision:{c:"#edb45f",ru:"Решение"},
+  invariant:{c:"#ef9f6a",ru:"Правило"}, risk:{c:"#ef7a7f",ru:"Риск"}, lesson:{c:"#6fbfd6",ru:"Урок"},
+  preference:{c:"#b49df0",ru:"Предпочтение"}, "open-question":{c:"#77a8ef",ru:"Вопрос"}, idea:{c:"#e0c46f",ru:"Идея"},
+  worklog:{c:"#7d8a96",ru:"Эпизод"}, test:{c:"#5fc9d3",ru:"Тест"}, glossary:{c:"#9ab8e0",ru:"Термин"}, project:{c:"#57d3ab",ru:"Проект"},
+};
+const REL_RU = { "belongs-to":"принадлежит", "related-to":"связано с", "derived-from":"выросло из", supersedes:"заменяет" };
+const ST_HUMAN = { active:["✓ Проверено","ok"], proposed:["◌ Догадка Тимту, не подтверждена","guess"], stale:["устарело","",], rejected:["отклонено",""], superseded:["заменено",""], resolved:["закрыто",""], archived:["в архиве",""] };
+const SRC_HUMAN = { user_message:"Узнал из твоего сообщения", manual:"Внесено вручную", agent_proposal:"Заметил сам во время работы", event:"Из хода работы", file:"Из файла проекта" };
+const DETAIL_HUMAN = { approved:"Утверждено", considered:"Обсуждалось", proposed:"Предложено Тимту", rejected:"Отклонено", superseded:"Заменено" };
+let searchQ = "";
+let lastNeurons = [];
+let mapNodes=[], mapLinks=[], mapFx=new Map(), mapInit=false, alpha=0, view={x:0,y:0,k:1}, hovered=null, pinnedId=null, drag=null;
+let cv, ctx;
+function initMap(){
+  if(mapInit) return; mapInit=true;
+  cv=$("#map"); ctx=cv.getContext("2d");
+  const resize=()=>{ const r=cv.parentElement.getBoundingClientRect(); cv.width=r.width*devicePixelRatio; cv.height=r.height*devicePixelRatio; };
+  resize(); new ResizeObserver(resize).observe(cv.parentElement);
+  cv.addEventListener("wheel",e=>{ e.preventDefault(); const f=Math.exp(-e.deltaY*0.0012); view.k=Math.max(0.25,Math.min(3.5,view.k*f)); },{passive:false});
+  cv.addEventListener("mousedown",e=>{ const n=pick(e); if(n&&n.type==="note"){ drag={node:n,moved:false}; } else drag={pan:true,x:e.clientX,y:e.clientY,ox:view.x,oy:view.y}; });
+  cv.addEventListener("mousemove",e=>{
+    if(drag&&drag.pan){ view.x=drag.ox+(e.clientX-drag.x); view.y=drag.oy+(e.clientY-drag.y); return; }
+    if(drag&&drag.node){ const p=toWorld(e); drag.node.x=p.x; drag.node.y=p.y; drag.node.vx=0; drag.node.vy=0; drag.moved=true; alpha=Math.max(alpha,.3); return; }
+    hovered=pick(e); cv.style.cursor=hovered?"pointer":"grab";
+  });
+  cv.addEventListener("mouseup",e=>{ if(drag&&drag.node&&!drag.moved) openNeuron(drag.node.id); drag=null; });
+  cv.addEventListener("mouseleave",()=>{ drag=null; hovered=null; });
+  requestAnimationFrame(loop);
+}
+function toWorld(e){ const r=cv.getBoundingClientRect(); const W=cv.width/devicePixelRatio,H=cv.height/devicePixelRatio; return { x:((e.clientX-r.left)-W/2-view.x)/view.k, y:((e.clientY-r.top)-H/2-view.y)/view.k }; }
+function pick(e){ const p=toWorld(e); let best=null,bd=999; for(const n of mapNodes){ const d=Math.hypot(n.x-p.x,n.y-p.y); const r=nodeR(n)+6; if(d<r&&d<bd){bd=d;best=n;} } return best; }
+function nodeR(n){ return n.type==="project"?17:n.kind==="passport"?12:9; }
+async function loadMemoryGraph(){
+  let g; try{ g=await api("/api/memory-graph"); }catch{ return; }
+  const old=new Map(mapNodes.map(n=>[n.id,n]));
+  const changed = old.size!==g.nodes.length || g.nodes.some(n=>!old.has(n.id)) || g.nodes.some(n=>{const p=old.get(n.id);return p&&p.status!==n.status;});
+  mapNodes=g.nodes.map(n=>{ const p=old.get(n.id); return {...n, x:p?.x??(Math.random()-.5)*300, y:p?.y??(Math.random()-.5)*300, vx:0,vy:0}; });
+  for(const n of mapNodes){ const p=old.get(n.id);
+    if(!p){ if(old.size) mapFx.set(n.id,{born:performance.now()}); } // новый нейрон → анимация рождения
+    else if(p.status==="proposed"&&n.status==="active"){ const fx=mapFx.get(n.id)||{}; fx.confirm=performance.now(); mapFx.set(n.id,fx); } // догадка подтверждена
+    else if(p.revision!==n.revision){ const fx=mapFx.get(n.id)||{}; fx.edit=performance.now(); mapFx.set(n.id,fx); } // отредактирован
+  }
+  const byId=new Map(mapNodes.map(n=>[n.id,n]));
+  mapLinks=g.links.map(l=>({...l,a:byId.get(l.source),b:byId.get(l.target)})).filter(l=>l.a&&l.b);
+  // новорождённый появляется рядом с родителем
+  for(const n of mapNodes){ if(mapFx.get(n.id)?.born==null) continue; const anc=mapLinks.find(l=>l.a===n&&old.get(l.b.id))?.b||mapLinks.find(l=>l.b===n&&old.get(l.a.id))?.a; if(anc){ n.x=anc.x+(Math.random()-.5)*20; n.y=anc.y+(Math.random()-.5)*20; } }
+  const kinds=[...new Set(mapNodes.filter(n=>n.type==="note").map(n=>n.kind))];
+  $("#legend").innerHTML = `<span><i style="background:${KIND.project.c}"></i>проект</span>`+kinds.map(k=>`<span><i style="background:${(KIND[k]||{}).c||"#889"}"></i>${(KIND[k]||{}).ru||k}</span>`).join("")+`<span><i class="ring"></i>догадка ждёт решения</span>`;
+  if(changed){ alpha=1; if(!old.size&&mapNodes.length) setTimeout(fitMap,500); }
+}
+function fitMap(){ if(!mapNodes.length) return; const xs=mapNodes.map(n=>n.x),ys=mapNodes.map(n=>n.y); const W=cv.width/devicePixelRatio,H=cv.height/devicePixelRatio; const w=Math.max(...xs)-Math.min(...xs)+120,h=Math.max(...ys)-Math.min(...ys)+120; view.k=Math.max(.35,Math.min(2,Math.min(W/w,H/h))); view.x=-(Math.max(...xs)+Math.min(...xs))/2*view.k; view.y=-(Math.max(...ys)+Math.min(...ys))/2*view.k; }
+function step(){
+  if(alpha<0.02) return;
+  for(let i=0;i<mapNodes.length;i++){ const a=mapNodes[i];
+    for(let j=i+1;j<mapNodes.length;j++){ const b=mapNodes[j]; let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy||1; if(d2<48000){ const f=900/d2; a.vx+=dx*f;a.vy+=dy*f;b.vx-=dx*f;b.vy-=dy*f; } }
+    a.vx-=a.x*0.0016; a.vy-=a.y*0.0016;
+  }
+  for(const l of mapLinks){ const want=l.type==="belongs-to"?125:96; let dx=l.b.x-l.a.x,dy=l.b.y-l.a.y; const d=Math.hypot(dx,dy)||1,f=(d-want)*0.004; dx=dx/d*f;dy=dy/d*f; l.a.vx+=dx;l.a.vy+=dy;l.b.vx-=dx;l.b.vy-=dy; }
+  for(const n of mapNodes){ if(drag&&drag.node===n) continue; n.vx*=0.84;n.vy*=0.84; n.x+=Math.max(-8,Math.min(8,n.vx*alpha)); n.y+=Math.max(-8,Math.min(8,n.vy*alpha)); }
+  alpha*=0.975;
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function draw(){
+  if(!ctx) return;
+  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const W=cv.width/devicePixelRatio,H=cv.height/devicePixelRatio;
+  ctx.save(); ctx.translate(W/2+view.x,H/2+view.y); ctx.scale(view.k,view.k);
+  const focus=hovered;
+  const nb=focus?new Set(mapLinks.filter(l=>l.a===focus||l.b===focus).flatMap(l=>[l.a.id,l.b.id])):null;
+  for(const n of mapNodes) if(n.type==="project"){ const gl=ctx.createRadialGradient(n.x,n.y,4,n.x,n.y,85); gl.addColorStop(0,"rgba(87,211,171,.06)"); gl.addColorStop(1,"transparent"); ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(n.x,n.y,85,0,7); ctx.fill(); }
+  for(const l of mapLinks){ const touch=focus&&(l.a===focus||l.b===focus); const near=!focus||touch; const root=l.type==="belongs-to";
+    ctx.strokeStyle=touch?"rgba(120,225,205,.95)":`rgba(122,169,239,${near?(root?0.18:0.4):0.06})`; ctx.lineWidth=(touch?2.4:root?1:1.5)/view.k;
+    ctx.beginPath(); ctx.moveTo(l.a.x,l.a.y); ctx.lineTo(l.b.x,l.b.y); ctx.stroke();
+    if(focus&&touch&&!root){ ctx.fillStyle="rgba(122,169,239,.9)"; ctx.font=`${10/Math.max(view.k,.85)}px "Segoe UI"`; ctx.fillText(REL_RU[l.type]||l.type,(l.a.x+l.b.x)/2+4,(l.a.y+l.b.y)/2-4); }
+  }
+  const showLabels=mapNodes.length<45||view.k>1.25;
+  for(const n of mapNodes){
+    const isProj=n.type==="project"; let r=nodeR(n);
+    const fx=mapFx.get(n.id);
+    if(fx?.born!=null){ const t=Math.min(1,(performance.now()-fx.born)/640); const e=1-Math.pow(1-t,3); r=r*(0.05+0.95*e)*(1+0.22*Math.sin(t*Math.PI)); if(t>=1) delete fx.born; }
+    const col=(KIND[isProj?"project":n.kind]||{}).c||"#94a3b8";
+    const near=!focus||n===focus||(nb&&nb.has(n.id));
+    const matchS=!searchQ||((n.label||"").toLowerCase().includes(searchQ)||(KIND[n.kind]?.ru||"").toLowerCase().includes(searchQ)||(n.summary||"").toLowerCase().includes(searchQ));
+    ctx.globalAlpha=!matchS?0.1:near?1:0.32;
+    const glow=ctx.createRadialGradient(n.x,n.y,1,n.x,n.y,r*2.6); glow.addColorStop(0,col+(n===focus?"99":"4d")); glow.addColorStop(1,"transparent"); ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(n.x,n.y,r*2.6,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(n.x,n.y,r,0,7); ctx.fillStyle=n.status==="proposed"?"#0e1318":col; ctx.fill();
+    ctx.lineWidth=(n===focus?3:2)/view.k; ctx.strokeStyle=n.status==="proposed"?"#edb45f":col;
+    if(n.status==="proposed") ctx.setLineDash([4/view.k,3/view.k]); ctx.stroke(); ctx.setLineDash([]);
+    if(n.id===pinnedId){ ctx.beginPath(); ctx.arc(n.x,n.y,r+5/view.k,0,7); ctx.lineWidth=2/view.k; ctx.strokeStyle="rgba(120,225,205,.95)"; ctx.stroke(); }
+    if(isProj||showLabels||n===focus){ ctx.globalAlpha=near?0.92:0.3; ctx.fillStyle=n===focus?"#fff":"rgba(230,235,245,.82)"; ctx.font=`${isProj?"600 ":""}${(isProj?13:12)/Math.max(view.k,.85)}px "Segoe UI"`; ctx.fillText((n.label||"").slice(0,32),n.x+r+6,n.y+4); }
+    ctx.globalAlpha=1;
+  }
+  // пульсы рождения / подтверждения / правки
+  const now=performance.now();
+  for(const n of mapNodes){ const fx=mapFx.get(n.id); if(!fx) continue; const col=(KIND[n.type==="project"?"project":n.kind]||{}).c||"#57d3ab"; const r0=nodeR(n);
+    for(const [key,dur,c,mult] of [["born",640,col,2.4],["confirm",900,"#57d3ab",3],["edit",700,"#7aa9ef",2.2]]){
+      if(fx[key]==null) continue; const t=(now-fx[key])/dur; if(t>=1){ delete fx[key]; continue; }
+      const rad=r0*(1+(mult)*t); ctx.globalAlpha=0.5*(1-t); ctx.strokeStyle=c; ctx.lineWidth=2/view.k; ctx.beginPath(); ctx.arc(n.x,n.y,rad,0,7); ctx.stroke(); ctx.globalAlpha=1;
+    }
+    if(Object.keys(fx).length===0) mapFx.delete(n.id);
+  }
+  ctx.restore();
+}
+// Круги ассоциаций: сферы L1 с подтемами L2; клик по кругу — состав в досье.
+async function loadAssocCircles(){
+  let d; try{ d=await api("/api/assoc"); }catch{ return; }
+  const spheres=(d.spheres||[]).filter(s=>s.members>0||s.children.some(c=>c.members>0)||["active","provisional","diluted"].includes(s.status));
+  $("#assocSummary").textContent = spheres.length? `сфер: ${spheres.length}` : "";
+  $("#assocCircles").innerHTML = spheres.length? `<div class="nchips" style="gap:8px">${spheres.map(s=>{
+    const st=s.status==="provisional"?" (испыт.)":s.status==="diluted"?" ⚠разбавлена":"";
+    const kids=(s.children||[]).filter(c=>c.status!=="archived");
+    return `<span class="nchip clickable-tag" data-tag="${esc(s.id)}" style="cursor:pointer${s.members?";background:var(--mint-dim);color:var(--mint);border-color:transparent":""}" title="${esc(s.description||"")}">${esc(s.name)}${st} · ${s.members}</span>`+
+      kids.map(c=>`<span class="nchip clickable-tag" data-tag="${esc(c.id)}" style="cursor:pointer;font-size:11px" title="${esc(c.description||"")}">↳ ${esc(c.name)} · ${c.members}</span>`).join("");
+  }).join("")}</div>` : `<div class="empty">круги появятся по мере разметки памяти</div>`;
+  $("#assocCircles").querySelectorAll("[data-tag]").forEach(el=>el.onclick=()=>openCircle(el.dataset.tag, el.textContent));
+}
+async function openCircle(tagId, label){
+  let rows; try{ rows=await api("/api/assoc-members?tag="+encodeURIComponent(tagId)); }catch{ return; }
+  pinnedId=null;
+  $("#detailBody").innerHTML=`<h2>Круг: ${esc(label||tagId)}</h2>
+    <h3>Нейроны круга · ${rows.length}</h3>
+    ${rows.length? rows.map(r=>`<button class="relrow" data-neuron="${esc(r.neuron_id)}">[${esc(r.kind)}] ${esc(r.title)}${r.status==="weak"?" <span class='badge rejected'>слабая связь</span>":""}<br><small class="muted">${esc((r.summary||"").slice(0,100))}</small></button>`).join("") : `<p class="muted">пока пусто</p>`}`;
+  $("#detailBody").querySelectorAll("[data-neuron]").forEach(el=>el.onclick=()=>openNeuron(el.dataset.neuron));
+  showDetail();
+}
+
+// Индекс «Нейроны по свежести» (как у ТИМа: воспоминание / создано / обсуждалось / версия)
+function renderMemIndex(neurons){
+  const rows=(neurons||[]).filter(n=>!searchQ||[n.title,n.summary,n.kind,(KIND[n.kind]||{}).ru].filter(Boolean).some(v=>String(v).toLowerCase().includes(searchQ)));
+  $("#memIndex").innerHTML = rows.length? rows.map(n=>{
+    const col=(KIND[n.kind]||{}).c||"#889"; const kru=(KIND[n.kind]||{}).ru||n.kind;
+    const badge=n.status==="proposed"?`<span class="badge proposed">догадка</span>`:n.status==="rejected"?`<span class="badge rejected">отклонено</span>`:`<span class="badge active">проверено</span>`;
+    return `<button class="memrow" data-neuron="${esc(n.id)}"><span class="mm" style="display:flex;gap:10px;align-items:baseline"><span class="mdot" style="background:${col};align-self:center"></span><span><b>${esc(n.title)}</b><span class="k">${esc(kru)} · ${esc(n.project||"global")}</span><span class="s">${esc((n.summary||"").slice(0,90))}</span></span></span><span class="mt"><span>обсуждался</span><b>${ago(n.updated_at)}</b></span><span class="mt"><b>рев ${n.revision}</b></span><span>${badge}</span></button>`;
+  }).join("") : `<div class="empty">${searchQ?"по запросу ничего нет":"память пуста — расскажи что-нибудь о себе"}</div>`;
+  $("#memIndex").querySelectorAll("[data-neuron]").forEach(el=>el.onclick=()=>openNeuron(el.dataset.neuron));
+}
+
+// Богатое досье нейрона — порт openNote ТИМа (источник, детали, вехи, автопроверка, связи, история, кнопки решения)
+async function openNeuron(id){
+  let d; try{ d=await api("/api/note?id="+encodeURIComponent(id)); }catch{ return; }
+  if(d.error) return;
+  pinnedId=id;
+  const k=KIND[d.kind]||{c:"#8fa0b0",ru:d.kind}; const [stTxt,stCls]=ST_HUMAN[d.status]||[d.status,""];
+  const proposed=d.status==="proposed";
+  const srcTxt=SRC_HUMAN[d.source?.type]||"Источник неизвестен"; const srcRef=d.source?.reference;
+  const detailOrder=["approved","considered","proposed","rejected","superseded"];
+  const detailGroups=detailOrder.map(st=>{ const items=(d.details||[]).filter(x=>x.status===st); if(!items.length) return "";
+    return `<div class="dgroup"><div class="dgroup-t"><span>${DETAIL_HUMAN[st]||st}</span><span>${items.length}</span></div>${items.map(x=>`<div class="drow"><div class="cat">${esc(x.category||"Общее")}</div><div class="dt">${esc(x.text)}<small>${x.importance==="core"?"ключевое":"дополняющее"} · ${esc((x.updated_at||x.created_at||"").slice(0,16).replace("T"," "))}</small></div></div>`).join("")}</div>`;
+  }).join("");
+  const rel=(r,inc)=>`<button class="relrow" data-neuron="${esc(inc?r.source:r.target)}">${esc(inc?`${r.label}: ${REL_RU[r.type]||r.type}`:`${REL_RU[r.type]||r.type}: ${r.label}`)}</button>`;
+  const sem=(d.outgoing||[]).filter(r=>r.type!=="belongs-to"&&!String(r.target).startsWith("project:"));
+  const rootLink=(d.outgoing||[]).find(r=>r.type==="belongs-to");
+  const rv=d.review;
+  const reviewHtml=(rv||proposed)?`<h3>Автопроверка догадки</h3>${rv?`<div class="rev"><span class="v ${rv.decision||rv.status}"></span><span class="txt"><b>${rv.decision==="active"?"Принято":rv.decision==="rejected"?"Отклонено":esc(rv.status)}${rv.confidence!=null?` · уверенность ${Math.round(rv.confidence*100)}%`:""}</b><span>${esc(rv.reason||"ждёт ближайшей проверки")}</span></span></div>`:`<p class="muted">Догадка ждёт ближайшей автопроверки Тимту.</p>`}`:"";
+  $("#detailBody").innerHTML = `<h2>${esc(d.title)}</h2>
+    <div class="nchips"><span class="nchip ${stCls}">${esc(stTxt)}</span><span class="nchip">[${esc(k.ru)}]</span><span class="nchip">проект ${esc(d.project)}</span><span class="nchip">записано ${ago(d.updated_at)}</span>${(d.tags||[]).map(t=>`<span class="nchip">#${esc(t)}</span>`).join("")}</div>
+    ${d.superseded_by?`<div class="muted" style="font-size:12.5px;margin-top:4px">↳ заменён нейроном <button class="relrow" style="display:inline;padding:2px 8px" data-neuron="${esc(d.superseded_by)}">${esc(d.superseded_by)}</button></div>`:""}
+    <h3>Кратко</h3><pre>${esc(d.summary||(d.body||"").replace(/^#.*\n/,"").trim()||"—")}</pre>
+    ${detailGroups?`<h3>Детальное досье · ${(d.details||[]).length}</h3>${detailGroups}`:""}
+    ${(d.milestones||[]).length?`<h3>Вехи</h3><div class="feed">${d.milestones.slice().reverse().map(m=>`<div class="row"><span class="t">${esc((m.at||"").slice(0,10))} рев.${m.revision||1}</span><span>${esc(m.title)}${m.summary&&m.summary!==m.title?" — "+esc(m.summary):""}</span></div>`).join("")}</div>`:""}
+    ${(d.evidence||[]).length?`<h3>Файлы</h3>${d.evidence.map(e=>`<div class="drow"><div class="dt"><span class="mono">${esc(e.file)}</span> ${e.current===false?`<span class="badge rejected">устаревшая версия</span>`:`<span class="badge active">актуальный</span>`}${e.note?`<small>${esc(e.note)}</small>`:""}</div></div>`).join("")}`:""}
+    <h3>Откуда я это знаю</h3>${srcRef?`<div class="drow"><div class="dt">${esc(srcTxt)}: «${esc(srcRef)}»</div></div>`:`<p class="muted">${esc(srcTxt)}</p>`}
+    <h3>Время и свежесть</h3><div class="muted mono" style="font-size:12.5px">создано ${esc((d.created_at||"").slice(0,16).replace("T"," "))} · обновлено ${esc((d.updated_at||"").slice(0,16).replace("T"," "))} · ревизия ${d.revision} · авторитет ${esc(d.authority||"—")} · обсуждений ${d.discussion_count||1}</div>
+    ${rootLink?`<h3>Контур памяти</h3><button class="relrow" data-neuron="${esc(rootLink.target)}">${esc(rootLink.label)} · проектный контур</button>`:""}
+    ${reviewHtml}
+    ${sem.length?`<h3>Исходящие связи</h3>${sem.map(r=>rel(r,false)).join("")}`:""}
+    ${(d.incoming||[]).length?`<h3>Обратные связи</h3>${d.incoming.map(r=>rel(r,true)).join("")}`:""}
+    <h3>История ревизий · ${(d.history||[]).length}</h3><div class="feed">${(d.history||[]).map(h=>`<div class="row"><span class="t">рев.${h.revision}</span><span class="p">${esc(h.operation)}</span><span class="mono muted">${esc(h.change_summary||"")}</span></div>`).join("")}</div>
+    ${proposed?`<div class="confirm-box"><div class="cq">Тимту предлагает запомнить это надолго. Стоит сохранить?</div><div class="btns"><button class="yes" id="nYes">Да, сохранить</button><button class="no" id="nNo">Нет, отклонить</button></div></div>`:""}`;
+  $("#detailBody").querySelectorAll("[data-neuron]").forEach(el=>el.onclick=()=>openNeuron(el.dataset.neuron));
+  const decide=async(status)=>{ closeDetail(); try{ await post("/api/action/memory-status",{noteId:id,status}); }catch(e){ alert(e.message); } refresh(true); };
+  const y=$("#nYes"),no=$("#nNo"); if(y) y.onclick=()=>decide("active"); if(no) no.onclick=()=>decide("rejected");
+  showDetail();
+}
+
+// ═══════════ КАРТА НАВЫКОВ (созвездие вокруг ядра) ═══════════
+async function loadSkillsMap(){
+  let d; try{ d=await api("/api/skills-map"); }catch{ return; }
+  const svg=$("#skillsMap");
+  const sk=d.skills||[], ex=d.execSkills||[];
+  // Два мира как в жизни: слева ДИСПЕТЧЕР (мозг) с навыками мышления,
+  // справа ИСПОЛНИТЕЛЬ (Codex) с инструментами; между ними — поток задач.
+  const dx=205, ddy=260, ix=615, iy=260, R=150;
+  let html=`<defs><radialGradient id="coreg"><stop offset="0" stop-color="#57d3ab" stop-opacity=".9"/><stop offset="1" stop-color="#57d3ab" stop-opacity=".15"/></radialGradient>
+    <radialGradient id="execg"><stop offset="0" stop-color="#e5b567" stop-opacity=".9"/><stop offset="1" stop-color="#e5b567" stop-opacity=".15"/></radialGradient></defs>`;
+  // поток задач между мирами
+  html+=`<line class="sk-edge" x1="${dx+46}" y1="${ddy}" x2="${ix-46}" y2="${iy}" stroke-dasharray="6 5"/>
+    <text class="sk-trigger" x="${(dx+ix)/2}" y="${ddy-10}" text-anchor="middle">задачи →</text>`;
+  const fan=(list,cx,cy,side)=>list.map((s,i)=>{ const n=Math.max(list.length,1); const a=(-Math.PI/2)+(i/Math.max(n-1,1)-0.5)*Math.PI*1.15*(side==="l"?-1:1)+(side==="l"?Math.PI:0); return {s, x:cx+Math.cos(a)*R, y:cy+Math.sin(a)*R}; });
+  // рёбра
+  for(const p of fan(sk,dx,ddy,"l")) html+=`<line class="sk-edge" x1="${dx}" y1="${ddy}" x2="${p.x}" y2="${p.y}"/>`;
+  for(const p of fan(ex,ix,iy,"r")) html+=`<line class="sk-edge" x1="${ix}" y1="${iy}" x2="${p.x}" y2="${p.y}"/>`;
+  // центры
+  html+=`<circle cx="${dx}" cy="${ddy}" r="46" fill="url(#coreg)"><animate attributeName="r" values="46;50;46" dur="4s" repeatCount="indefinite"/></circle>
+    <circle cx="${dx}" cy="${ddy}" r="30" fill="#0e1318" stroke="#57d3ab" stroke-width="2"/>
+    <text class="sk-core-label" x="${dx}" y="${ddy-2}" text-anchor="middle">ДИСПЕТЧЕР</text>
+    <text class="sk-trigger" x="${dx}" y="${ddy+13}" text-anchor="middle">мозг · личность</text>`;
+  html+=`<circle cx="${ix}" cy="${iy}" r="46" fill="url(#execg)"><animate attributeName="r" values="46;50;46" dur="4s" repeatCount="indefinite"/></circle>
+    <circle cx="${ix}" cy="${iy}" r="30" fill="#0e1318" stroke="#e5b567" stroke-width="2"/>
+    <text class="sk-core-label" x="${ix}" y="${iy-2}" text-anchor="middle">ИСПОЛНИТЕЛЬ</text>
+    <text class="sk-trigger" x="${ix}" y="${iy+13}" text-anchor="middle">codex · руки</text>`;
+  // узлы навыков мышления (кликабельны)
+  for(const p of fan(sk,dx,ddy,"l")){ const s=p.s; const col=s.needsReview?"#ef7a7f":s.status==="active"?"#7aa9ef":"#8fa0b0"; const right=p.x>=dx;
+    html+=`<g class="sk-node" data-skill="${esc(s.id)}"><circle class="body" cx="${p.x}" cy="${p.y}" r="12" fill="#0e1318" stroke="${col}" stroke-width="2.4"/>
+      <circle cx="${p.x}" cy="${p.y}" r="5" fill="${col}"/>
+      <text class="sk-label" x="${right?p.x+18:p.x-18}" y="${p.y-2}" text-anchor="${right?"start":"end"}">${esc(s.title)}</text>
+      <text class="sk-trigger" x="${right?p.x+18:p.x-18}" y="${p.y+12}" text-anchor="${right?"start":"end"}">${esc((s.trigger||"").slice(0,34))}</text></g>`; }
+  // узлы инструментов исполнителя
+  for(const p of fan(ex,ix,iy,"r")){ const s=p.s; const col=s.synced?"#e5b567":"#ef7a7f"; const right=p.x>=ix;
+    html+=`<g><circle cx="${p.x}" cy="${p.y}" r="12" fill="#0e1318" stroke="${col}" stroke-width="2.4"/>
+      <circle cx="${p.x}" cy="${p.y}" r="5" fill="${col}"/>
+      <text class="sk-label" x="${right?p.x+18:p.x-18}" y="${p.y-2}" text-anchor="${right?"start":"end"}">${esc((s.name||s.slug).split("—")[0].trim().slice(0,26))}</text>
+      <text class="sk-trigger" x="${right?p.x+18:p.x-18}" y="${p.y+12}" text-anchor="${right?"start":"end"}">${s.synced?"активен":"не синхронизирован"}</text></g>`; }
+  if(!sk.length&&!ex.length) html+=`<text class="sk-trigger" x="410" y="340" text-anchor="middle">навыки засеиваются из genesis при старте</text>`;
+  svg.innerHTML=html;
+  svg.querySelectorAll("[data-skill]").forEach(el=>el.onclick=()=>{
+    const full=(skillsData?.skills||[]).find(x=>x.id===el.dataset.skill);
+    if(full){ openSkill(full); return; }
+    const s=sk.find(x=>x.id===el.dataset.skill);
+    if(s) openSkill({ title:s.title, trigger:s.trigger, domain:"", canon:[], needsReview:s.needsReview });
+  });
+}
+
+// Панели ядра-личности + правил ответа + список навыков (вкладка Навыки)
+let skillsData=null;
+async function loadSkillsView(){
+  let d; try{ d=await api("/api/skills"); }catch{ return; }
+  skillsData=d;
+  const id=String(d.core?.identity||"").trim();
+  $("#corePanel").innerHTML=`<div class="core-head">🧬 ЛИЧНОСТЬ — конституция + выращенное из нейронов «self» (всегда в промпте)</div><div class="core-body">${esc(id)||"—"}</div>
+    <div class="core-actions"><button id="identityRecompile">Пересобрать из памяти</button><button id="identityRevert">Откатить к прошлой версии</button></div>`;
+  $("#identityRecompile").onclick=async()=>{ $("#identityRecompile").textContent="Пересобираю…"; try{ await post("/api/action/identity-recompile",{}); await loadSkillsView(); }catch(e){ alert(e.message); } };
+  $("#identityRevert").onclick=async()=>{ try{ await post("/api/action/identity-revert",{}); await loadSkillsView(); }catch(e){ alert(e.message); } };
+  // Правила ответа
+  let st; try{ st=await api("/api/response-style"); }catch{ st={content:"",sources:[],history:[]}; }
+  $("#stylePanel").innerHTML=`<div class="core-head">📜 Правила ответа владельцу — всегда в промпте (любой режим памяти)</div>
+    <div class="core-body">${esc(st.content||"—")}</div>
+    <div class="nchips" style="margin-top:8px">${(st.sources||[]).map(s=>`<span class="nchip">${esc(s.title)}</span>`).join("")}</div>
+    <div class="core-actions"><button id="styleRecompile">Пересобрать из памяти</button><button id="styleRevert">Откатить к прошлой версии</button></div>
+    ${(st.history||[]).length?`<div class="muted mono" style="margin-top:10px;font-size:12px">История: ${st.history.map(h=>`рев.${h.revision} (${esc(h.reason||"")})`).join(" · ")}</div>`:""}`;
+  $("#styleRecompile").onclick=async()=>{ $("#styleRecompile").textContent="Пересобираю…"; try{ await post("/api/action/response-style-recompile",{}); await loadSkillsView(); }catch(e){ alert(e.message); } };
+  $("#styleRevert").onclick=async()=>{ try{ await post("/api/action/response-style-revert",{}); await loadSkillsView(); }catch(e){ alert(e.message); } };
+  // Кандидаты в навыки (ферма: из уроков и слов владельца) — approve/reject прямо тут.
+  let cands=[]; try{ cands=await api("/api/skill-candidates"); }catch{}
+  const pend=cands.filter(c=>c.status==="pending");
+  $("#skillCandidates").innerHTML=pend.length?`<div class="core-head">🌱 Кандидаты в навыки — ждут твоего решения</div>`+pend.map(c=>{
+    const canon=JSON.parse(c.canon_json||"[]");
+    return `<div class="core-body" style="margin-bottom:8px"><b>${esc(c.title)}</b> <span class="muted">(${c.source==="owner"?"из твоих слов":"из повторяющихся уроков"})</span><br><span class="muted">${esc(c.trigger||"")}</span><br>${canon.map(x=>`<span class="nchip" title="${esc(x.text)}">${esc(x.category)}: ${esc(x.text.slice(0,60))}…</span>`).join(" ")}<div class="core-actions"><button data-cand-ok="${c.id}">✅ В ядро</button><button data-cand-no="${c.id}">❌ Отклонить</button></div></div>`;
+  }).join(""):"";
+  $("#skillCandidates").querySelectorAll("[data-cand-ok]").forEach(el=>el.onclick=async()=>{ await post("/api/skill-candidate",{id:Number(el.dataset.candOk),action:"approve"}); await loadSkillsView(); });
+  $("#skillCandidates").querySelectorAll("[data-cand-no]").forEach(el=>el.onclick=async()=>{ await post("/api/skill-candidate",{id:Number(el.dataset.candNo),action:"reject"}); await loadSkillsView(); });
+  // Список навыков (+ вкл/выкл)
+  $("#skillsList").innerHTML=(d.skills||[]).map(s=>{
+    const badge=s.status==="retired"?`<span class="badge rejected">выключен</span>`:s.needsReview?`<span class="badge rejected">устарел</span>`:s.status==="proposed"?`<span class="badge proposed">ждёт одобрения</span>`:"";
+    return `<button class="memrow" data-skill="${esc(s.id)}"><span class="mm"><b>${esc(s.title)} ${badge}</b><span class="k">${esc(s.trigger)}</span><span class="s">${(s.canon||[]).length} шагов канона${s.observationsCount?` · ${s.observationsCount} наблюд.`:""}</span></span><span class="mt"><b>${esc(s.domain||"")}</b></span></button>`;
+  }).join("")||`<div class="empty">навыков пока нет</div>`;
+  $("#skillsList").querySelectorAll("[data-skill]").forEach(el=>el.onclick=()=>{ const s=(d.skills||[]).find(x=>x.id===el.dataset.skill); if(s) openSkill(s); });
+  // Навыки исполнителя (codex-skills): показываем что реально установлено и синхронизировано.
+  const ex=d.execSkills||[];
+  $("#execSkillsList").innerHTML=ex.length?ex.map(s=>{
+    const badge=s.synced?`<span class="badge" style="background:var(--mint-dim);color:var(--mint)">активен</span>`:`<span class="badge rejected">не синхронизирован</span>`;
+    return `<div class="memrow"><span class="mm"><b>${esc(s.name)} ${badge}</b><span class="k">${esc(s.description||"")}</span><span class="s">codex-skill · src/codex-skills/${esc(s.slug)}</span></span></div>`;
+  }).join(""):`<div class="empty">навыки исполнителя не установлены</div>`;
+  // Карта кода (SELF_MAP.md): сворачиваемый полный текст + метрики свежести.
+  const sm=d.selfMap;
+  $("#selfMapPanel").innerHTML=sm?`<details class="core-panel"><summary style="cursor:pointer">🗺️ SELF_MAP.md — ${sm.lines} строк · ${(sm.chars/1000).toFixed(1)}k символов · обновлена ${esc(String(sm.updated).slice(0,16).replace("T"," "))}</summary><pre style="white-space:pre-wrap;max-height:60vh;overflow:auto;font-size:12px;margin-top:10px">${esc(sm.content)}</pre></details>`:`<div class="empty">карта не найдена (SELF_MAP.md)</div>`;
+}
+function openSkill(s){ setTimeout(()=>{ const b=document.getElementById("skillToggle"); if(b) b.onclick=async()=>{ await post("/api/skill-status",{slug:s.slug,status:s.status==="retired"?"active":"retired"}); await loadSkillsView(); hideDetail&&hideDetail(); }; },0);
+  pinnedId=null;
+  $("#detailBody").innerHTML=`<h2>${esc(s.title)}</h2>
+    <div class="nchips"><span class="nchip">навык</span><span class="nchip">${esc(s.domain||"")}</span>${s.needsReview?`<span class="nchip guess">нужна проверка</span>`:""}</div>
+    <h3>Триггер</h3><pre>${esc(s.trigger||"—")}</pre>
+    <div class="core-actions"><button id="skillToggle">${s.status==="retired"?"Включить навык":"Выключить навык"}</button></div>
+    <h3>Канон · ${(s.canon||[]).length}</h3>${(s.canon||[]).map(c=>`<div class="drow"><div class="cat">${esc(c.category)}</div><div class="dt">${esc(c.text)}</div></div>`).join("")||`<p class="muted">канон пуст</p>`}`;
+  showDetail();
+}
+
+initMap();
+$("#memSearch").oninput=(e)=>{ searchQ=(e.target.value||"").toLowerCase().trim(); renderMemIndex(lastNeurons); };
+refresh(true);
+setInterval(refresh, 2500);
+</script>
+</body>
+</html>
